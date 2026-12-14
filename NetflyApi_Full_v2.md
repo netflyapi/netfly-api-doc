@@ -404,6 +404,8 @@ Before creating a participant, Netfly checks where it is registered in the Peppo
 - `PMC17` (HTTP 503) means this check could not be done at that moment. Nothing was created: send the same request again after a few seconds.
 - `PMC18` (HTTP 500) means the Netfly SMP could not register the participant. Nothing was created.
 
+Maximum lengths, in characters: `name` and `street` 250; `streetNr` and `zip` 20; `city`, `participantId`, `webURI`, `contactType`, `contactName`, `contactPhone` and `contactEmail` 125. A longer value is refused with `PMC19` (HTTP 400) when creating and `PMU18` (HTTP 400) when updating; the message names each field, for example `too long: zip (33 characters, maximum 20)`. Nothing is created or changed, and values are never shortened.
+
 
 ---
 # 📝 Update a Participant
@@ -1579,7 +1581,7 @@ also exposed in the `Netfly-Code` response header.
 | `PMC04` | participant scheme is inactive or unknown (example correct values: 0208, 9925, ...) | 400 |
 | `PMC05` | participant prefix is incorrect (must be iso6523-actorid-upis) | 400 |
 | `PMC06` | duplicate participant identifier | 400 |
-| `PMC07` | failed to create participant | 500 |
+| `PMC07` | failed to create participant; nothing was created | 500 |
 | `PMC08` | at least one document type is required | 400 |
 | `PMC09` | unknown document type(s) | 400 |
 | `PMC14` | the participant is already registered in the Netfly SMP, or in another SMP (the message names it) | 400 |
@@ -1587,6 +1589,7 @@ also exposed in the `Netfly-Code` response header.
 | `PMC16` | participant is already managed by another client | 400 |
 | `PMC17` | the Peppol registration status of the participant could not be verified; nothing was created, try again in a moment | 503 |
 | `PMC18` | the participant could not be registered in the Netfly SMP; nothing was created | 500 |
+| `PMC19` | a value is too long (the message names each field and its maximum); nothing was created | 400 |
 | `PM500` | internal error | 500 |
 
 
@@ -1602,6 +1605,7 @@ also exposed in the `Netfly-Code` response header.
 | `PMU05` | participant prefix is incorrect (must be iso6523-actorid-upis) | 400 |
 | `PMU06` | participant not found or not owned by specified client | 404 |
 | `PMU07` | failed to update participant | 500 |
+| `PMU18` | a value is too long (the message names each field and its maximum); nothing was changed | 400 |
 | `PM500` | internal error | 500 |
 
 
