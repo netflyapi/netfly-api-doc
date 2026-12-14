@@ -398,6 +398,12 @@ curl -X POST https://peppol2.netfly.be/netfly/participantManagement \
 
 💡 Note: Ensure that all required fields are correctly formatted and that the participant already exists in the Peppol network (Netfly will perform this validation automatically).
 
+Before creating a participant, Netfly checks where it is registered in the Peppol network:
+
+- A participant already registered with another Peppol service provider is refused with `PMC14` (HTTP 400). The message names the other SMP. A migration from that provider is needed first.
+- `PMC17` (HTTP 503) means this check could not be done at that moment. Nothing was created: send the same request again after a few seconds.
+- `PMC18` (HTTP 500) means the Netfly SMP could not register the participant. Nothing was created.
+
 
 ---
 # 📝 Update a Participant
@@ -568,6 +574,8 @@ curl -X DELETE "https://peppol2.netfly.be/netfly/participantManagement?id=5" \
   "code": "PMD03"
 }
 ```
+
+`PMD06` (HTTP 503) means the registration status of the participant could not be checked at that moment. Nothing was deleted: send the same request again after a few seconds.
 
 
 ---
@@ -1572,6 +1580,13 @@ also exposed in the `Netfly-Code` response header.
 | `PMC05` | participant prefix is incorrect (must be iso6523-actorid-upis) | 400 |
 | `PMC06` | duplicate participant identifier | 400 |
 | `PMC07` | failed to create participant | 500 |
+| `PMC08` | at least one document type is required | 400 |
+| `PMC09` | unknown document type(s) | 400 |
+| `PMC14` | the participant is already registered in the Netfly SMP, or in another SMP (the message names it) | 400 |
+| `PMC15` | participant created, but already registered in another SMP; the administrator has been notified | 202 |
+| `PMC16` | participant is already managed by another client | 400 |
+| `PMC17` | the Peppol registration status of the participant could not be verified; nothing was created, try again in a moment | 503 |
+| `PMC18` | the participant could not be registered in the Netfly SMP; nothing was created | 500 |
 | `PM500` | internal error | 500 |
 
 
@@ -1599,6 +1614,8 @@ also exposed in the `Netfly-Code` response header.
 | `PMD02` | invalid participant ID format | 400 |
 | `PMD03` | participant not found or not owned by specified client | 404 |
 | `PMD04` | failed to delete participant | 500 |
+| `PMD05` | failed to delete participant from SMP; nothing was deleted | 500 |
+| `PMD06` | the Peppol registration status of the participant could not be verified; nothing was deleted, try again in a moment | 503 |
 | `PM500` | internal error | 500 |
 
 
@@ -1757,6 +1774,89 @@ curl -X POST https://service.netfly.eu.com/netfly/fr/legalEntities \
 - The buyer's statuses (refusal, approval...) and the tax platform's outcome come back as
   usual through the `frDocumentStatus` webhook.
 - The sending address cannot receive invoices; suppliers keep using the company's own address.
+
+## 🔎 Looking Up a French Recipient (Annuaire)
+
+Before sending to a French customer, you can ask which invoicing addresses it has in the
+**Annuaire**, the national directory of the French mandate.
+
+### 🌐 Endpoint
+```
+GET /netfly/fr/annuaire?siren=996158478
+GET /netfly/fr/annuaire?siret=99615847867544
+```
+
+| Parameter | Required | Description |
+|---|---|---|
+| `siren` | one of the two | SIREN of the company, 9 digits |
+| `siret` | one of the two | SIRET of one establishment, 14 digits |
+| `date` | no | Situation on this day (`yyyy-MM-dd`). Default is today |
+
+Spaces and dots in the number are accepted.
+
+### ✅ Successful Response (200)
+```json
+{
+  "siren": "996158478",
+  "siret": null,
+  "date": "2026-12-08",
+  "found": true,
+  "routable": true,
+  "count": 2,
+  "routableCount": 1,
+  "addresses": [
+    {
+      "participantId": "0225:996158478_99615847867544",
+      "level": "SIRET",
+      "routable": true,
+      "siren": "996158478",
+      "siret": "99615847867544",
+      "routingCode": null,
+      "suffix": null,
+      "startDate": "2026-07-08",
+      "endDate": null,
+      "effectiveEndDate": null
+    },
+    {
+      "participantId": "0225:996158478",
+      "level": "SIREN",
+      "routable": false,
+      "siren": "996158478",
+      "siret": null,
+      "routingCode": null,
+      "suffix": null,
+      "startDate": "2026-07-08",
+      "endDate": null,
+      "effectiveEndDate": null
+    }
+  ]
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `participantId` | The address to use as recipient of your invoice |
+| `level` | `SIREN` (the company), `SIRET` (an establishment), `ROUTING_CODE` (a routing code inside an establishment) or `SUFFIX` |
+| `routable` | `true` when an approved platform has taken charge of the address. An invoice sent to an address with `false` is **not delivered** |
+| `endDate` / `effectiveEndDate` | Announced and effective end of the registration, when there is one |
+
+Addresses that can receive come first, the most general one on top.
+
+### ❌ Unsuccessful Responses
+
+| Code | HTTP | Meaning |
+|---|---|---|
+| `FR070` | 400 | give either `siren` (9 digits) or `siret` (14 digits); `date` must be `yyyy-MM-dd` |
+| `FR071` | 422 / 502 | the French directory refused the lookup (its reason is included), or could not be reached |
+| `FR072` | 503 | the lookup is not available on this server |
+
+### 📝 Notes
+- **An unknown company is not an error**: the answer is `200` with `"found": false` and an
+  empty list.
+- Nothing is stored: every call asks the directory.
+- On the **TEST** environment the directory contains generated test data; real companies are
+  generally not found there.
+- The platform that serves an address is not disclosed by the directory.
 
 ## 📤 Sending to France
 
